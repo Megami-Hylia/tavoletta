@@ -1,0 +1,9 @@
+# Un messaggio per riga: nome e byte. Letto dai test C# e Swift.
+# superficie 1080x810
+superficie 01 01 04 00 38 04 2A 03
+# movimento, x 0.25, y 0.75, pressione 0.6, altitudine 30 gradi, azimut 270 gradi, istante 1234567890123 us
+penna 01 02 13 00 01 00 40 FF BF 99 99 55 55 00 C0 CB 04 FB 71 1F 01 00 00
+ping 01 03 08 00 08 07 06 05 04 03 02 01
+pong 01 04 08 00 08 07 06 05 04 03 02 01
+# x 0, y 0.125, larghezza 1, altezza 0.75
+area 01 05 08 00 00 00 00 20 FF FF FF BF

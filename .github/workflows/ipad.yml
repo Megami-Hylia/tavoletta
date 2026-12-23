@@ -1,0 +1,93 @@
+name: App iPad
+
+on:
+  push:
+    branches: [main]
+    paths: [ipad/**, protocollo/**, .github/workflows/ipad.yml]
+  workflow_dispatch:
+    inputs:
+      simulatore:
+        description: Prova anche l'app nel simulatore iPad (qualche minuto in più)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  ipa:
+    # Fissato: con Xcode 27 iPadOS ignora UIRequiresFullScreen e l'app non resterebbe a schermo intero.
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Prove di protocollo e server
+        run: |
+          swiftc -swift-version 5 ipad/Protocol.swift ipad/Server.swift ipad/test/*.swift -o prove
+          ./prove protocollo/vettori.txt
+
+      - name: Compila l'app
+        run: |
+          app=Payload/Tavoletta.app
+          mkdir -p $app
+          xcrun --sdk iphoneos swiftc -swift-version 5 -target arm64-apple-ios15.0 -module-name Tavoletta \
+            -parse-as-library -O -whole-module-optimization ipad/*.swift -o $app/Tavoletta
+          cp ipad/Info.plist $app/
+          plutil -lint $app/Info.plist
+          vtool -show-build $app/Tavoletta
+          zip -qr Tavoletta.ipa Payload
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Tavoletta-ipa
+          path: Tavoletta.ipa
+          if-no-files-found: error
+
+  simulatore:
+    if: inputs.simulatore
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Compila per il simulatore
+        run: |
+          build() {   # cartella, sorgenti...
+            app=$1/Tavoletta.app; shift
+            mkdir -p $app
+            xcrun --sdk iphonesimulator swiftc -swift-version 5 -target arm64-apple-ios15.0-simulator \
+              -module-name Tavoletta -parse-as-library "$@" -o $app/Tavoletta
+            cp ipad/Info.plist $app/
+            plutil -replace CFBundleSupportedPlatforms -json '["iPhoneSimulator"]' $app/Info.plist
+          }
+          build vera ipad/*.swift
+          build finta ipad/Protocol.swift ipad/Server.swift ipad/Canvas.swift ipad/test/Client.swift ipad/test/simulator/*.swift
+          # L'app di prova parte senza scene: ha un identificativo suo per non sostituire quella vera.
+          plutil -remove UIApplicationSceneManifest finta/Tavoletta.app/Info.plist
+          plutil -replace CFBundleIdentifier -string app.tavoletta.prove finta/Tavoletta.app/Info.plist
+          codesign -s - vera/Tavoletta.app finta/Tavoletta.app
+
+      - name: Avvia il simulatore
+        run: |
+          udid=$(xcrun simctl list devices available | grep -m1 'iPad' | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl bootstatus $udid -b
+          xcrun simctl install $udid vera/Tavoletta.app
+          xcrun simctl install $udid finta/Tavoletta.app
+          echo "udid=$udid" >> "$GITHUB_ENV"
+
+      - name: Tocchi finti sulla tela
+        timeout-minutes: 3
+        run: |
+          xcrun simctl launch --console-pty $udid app.tavoletta.prove | tee esito.txt
+          grep -q 'Tutte le prove superate' esito.txt
+
+      - name: App vera
+        timeout-minutes: 5
+        run: python3 ipad/test/simulator/app.py $udid
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: schermate
+          path: '*.png'
