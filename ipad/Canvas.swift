@@ -71,10 +71,14 @@ final class CanvasController: UIViewController {
     }
 }
 
-/// Raccoglie la Pencil e la manda al PC. Dita e palmo arrivano qui ma vengono ignorati.
+/// Raccoglie la Pencil e i gesti delle dita e li manda al PC.
 final class CanvasView: UIView {
     private let server: Server
     private var outgoing: [UInt8] = []
+    private lazy var gestures = FingerGestures(view: self, server: server)
+
+    // Senza questo iPadOS può prendersi i tocchi a tre dita per i suoi gesti di annulla, copia e incolla.
+    override var editingInteractionConfiguration: UIEditingInteractionConfiguration { .none }
 
     init(server: Server) {
         self.server = server
@@ -86,19 +90,23 @@ final class CanvasView: UIView {
     required init?(coder: NSCoder) { fatalError("non usato") }
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        gestures.began(touches)     // prima: se arriva la penna le dita devono già essere alzate
         send(touches, event, first: .down, last: .move)
     }
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
         send(touches, event, first: .move, last: .move)
+        gestures.moved(touches)
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
         send(touches, event, first: .move, last: .up)
+        gestures.ended(touches)
     }
 
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
         send(touches, event, first: .move, last: .up)
+        gestures.cancelled(touches)
     }
 
     private func send(_ touches: Set<UITouch>, _ event: UIEvent?, first: PenPhase, last: PenPhase) {
@@ -121,4 +129,107 @@ final class CanvasView: UIView {
         }
         server.send(outgoing)
     }
+}
+
+/// Riconosce i gesti: due dita che si muovono spostano e ingrandiscono, un tocco con due dita annulla, con tre ripete.
+/// Il palmo non deve far partire niente, quindi nel dubbio il gesto è scartato finché non si alzano tutte le dita.
+final class FingerGestures {
+    // Valori scelti senza un iPad vero: se il palmo fa scattare i gesti, o un gesto non parte, si correggono qui.
+    private static let together: TimeInterval = 0.15, tapLimit: TimeInterval = 0.3, afterPencil: TimeInterval = 0.5
+    private static let slop: CGFloat = 10, palmRadius: CGFloat = 45
+
+    private unowned let view: UIView
+    private let server: Server
+    private var starts: [UITouch: CGPoint] = [:]
+    private var pair: [UITouch] = []
+    private var firstDown: TimeInterval = 0, pencilUp: TimeInterval = -1
+    private var most = 0
+    private var pencilDown = false, discarded = false, moving = false
+
+    init(view: UIView, server: Server) {
+        self.view = view
+        self.server = server
+    }
+
+    func began(_ touches: Set<UITouch>) {
+        if touches.contains(where: { $0.type == .pencil }) {
+            pencilDown = true
+            discard()
+        }
+        for touch in touches where touch.type == .direct {
+            if starts.isEmpty {
+                firstDown = touch.timestamp
+                most = 0
+                pair = []
+                discarded = pencilDown || touch.timestamp - pencilUp < Self.afterPencil
+            }
+            starts[touch] = touch.preciseLocation(in: view)
+            most = max(most, starts.count)
+            pair.append(touch)
+            if touch.timestamp - firstDown > Self.together || moving { discard() }
+        }
+        checkPalm(touches)
+    }
+
+    func moved(_ touches: Set<UITouch>) {
+        checkPalm(touches)
+        guard !discarded, touches.contains(where: { $0.type == .direct }) else { return }
+        if moving { return send(.move) }
+        guard starts.contains(where: { distance($0.key.preciseLocation(in: view), $0.value) > Self.slop }) else { return }
+        // Un dito solo può aspettare il secondo solo da fermo; tre dita che si muovono non sono un gesto.
+        guard starts.count == 2 else { return discard() }
+        moving = true
+        send(.down)
+    }
+
+    func ended(_ touches: Set<UITouch>) {
+        lift(touches)
+        guard starts.isEmpty, most > 0 else { return }
+        let end = touches.map(\.timestamp).max() ?? 0
+        if !discarded, end - firstDown < Self.tapLimit {
+            if most == 2 { server.send(Wire.shortcut(.undo)) }
+            if most == 3 { server.send(Wire.shortcut(.redo)) }
+        }
+        most = 0
+    }
+
+    func cancelled(_ touches: Set<UITouch>) {
+        if touches.contains(where: { starts[$0] != nil }) { discard() }
+        lift(touches)
+        if starts.isEmpty { most = 0 }
+    }
+
+    private func lift(_ touches: Set<UITouch>) {
+        for touch in touches {
+            if touch.type == .pencil {
+                pencilDown = false
+                pencilUp = touch.timestamp
+            }
+            // Il movimento finisce con il primo dito che si alza.
+            if starts[touch] != nil, moving { discard() }
+            starts[touch] = nil
+        }
+    }
+
+    private func checkPalm(_ touches: Set<UITouch>) {
+        if touches.contains(where: { $0.type == .direct && $0.majorRadius > Self.palmRadius }) { discard() }
+    }
+
+    private func discard() {
+        if moving { send(.up) }
+        moving = false
+        discarded = true
+    }
+
+    private func send(_ phase: PenPhase) {
+        let size = view.bounds.size
+        guard pair.count >= 2, size.width > 0, size.height > 0 else { return }
+        let points = pair.prefix(2).map { touch -> CGPoint in
+            let point = touch.preciseLocation(in: view)
+            return CGPoint(x: point.x / size.width, y: point.y / size.height)
+        }
+        server.send(Wire.fingers(phase, points[0], points[1]))
+    }
+
+    private func distance(_ a: CGPoint, _ b: CGPoint) -> CGFloat { hypot(a.x - b.x, a.y - b.y) }
 }

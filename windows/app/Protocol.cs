@@ -4,9 +4,14 @@ namespace Tavoletta;
 
 // Formato descritto in protocollo/PROTOCOLLO.md; l'altra metà è in ipad/Protocol.swift.
 
-enum MessageType : byte { Surface = 1, Pen = 2, Ping = 3, Pong = 4, Area = 5 }
+enum MessageType : byte { Surface = 1, Pen = 2, Ping = 3, Pong = 4, Area = 5, Fingers = 6, Command = 7 }
 
 enum PenPhase : byte { Down = 0, Move = 1, Up = 2 }
+
+enum Shortcut : byte { Undo = 1, Redo = 2 }
+
+/// <summary>Due dita sulla superficie, posizioni 0-1. Vanno giù e si alzano insieme.</summary>
+readonly record struct FingerSample(PenPhase Phase, double X1, double Y1, double X2, double Y2);
 
 /// <summary>Posizione e pressione 0-1, angoli in radianti, istante in microsecondi dell'orologio dell'iPad.</summary>
 readonly record struct PenSample(PenPhase Phase, double X, double Y, double Pressure, double Altitude, double Azimuth, ulong TimeUs);
@@ -15,13 +20,14 @@ sealed class ProtocolException(string message) : Exception(message);
 
 static class Protocol
 {
-    public const byte Version = 1;
+    public const byte Version = 2;
     public const ushort Port = 27900;
     public const int HeaderSize = 4;
     public const int PenSize = HeaderSize + 19;
+    public const int FingersSize = HeaderSize + 9;
 
     // Lunghezza del contenuto; l'indice è MessageType.
-    static ReadOnlySpan<byte> PayloadSizes => [0, 4, 19, 8, 8, 8];
+    static ReadOnlySpan<byte> PayloadSizes => [0, 4, 19, 8, 8, 8, 9, 1];
 
     /// <summary>Legge il primo messaggio di <paramref name="data"/>. Restituisce i byte usati, 0 se il messaggio è incompleto.</summary>
     public static int Read(ReadOnlySpan<byte> data, out MessageType type, out ReadOnlySpan<byte> payload)
@@ -41,12 +47,20 @@ static class Protocol
 
     public static PenSample ReadPen(ReadOnlySpan<byte> p)
     {
-        if (p[0] > (byte)PenPhase.Up) throw new ProtocolException($"fase della penna {p[0]} non valida");
-        return new PenSample((PenPhase)p[0], ToUnit(p[1..]), ToUnit(p[3..]), ToUnit(p[5..]),
+        return new PenSample(ReadPhase(p), ToUnit(p[1..]), ToUnit(p[3..]), ToUnit(p[5..]),
             ToUnit(p[7..]) * (Math.PI / 2),
             BinaryPrimitives.ReadUInt16LittleEndian(p[9..]) * (2 * Math.PI / 65536),
             BinaryPrimitives.ReadUInt64LittleEndian(p[11..]));
     }
+
+    public static FingerSample ReadFingers(ReadOnlySpan<byte> p) =>
+        new(ReadPhase(p), ToUnit(p[1..]), ToUnit(p[3..]), ToUnit(p[5..]), ToUnit(p[7..]));
+
+    public static Shortcut ReadCommand(ReadOnlySpan<byte> p) =>
+        p[0] is 1 or 2 ? (Shortcut)p[0] : throw new ProtocolException($"comando {p[0]} non valido");
+
+    static PenPhase ReadPhase(ReadOnlySpan<byte> p) =>
+        p[0] <= (byte)PenPhase.Up ? (PenPhase)p[0] : throw new ProtocolException($"fase {p[0]} non valida");
 
     public static Size ReadSurface(ReadOnlySpan<byte> p)
     {
@@ -78,6 +92,22 @@ static class Protocol
         BinaryPrimitives.WriteUInt16LittleEndian(d[13..], (ushort)(long)Math.Round(s.Azimuth * (65536 / (2 * Math.PI))));
         BinaryPrimitives.WriteUInt64LittleEndian(d[15..], s.TimeUs);
         return WriteHeader(d, MessageType.Pen);
+    }
+
+    public static int WriteFingers(Span<byte> d, in FingerSample s)
+    {
+        d[4] = (byte)s.Phase;
+        FromUnit(d[5..], s.X1);
+        FromUnit(d[7..], s.Y1);
+        FromUnit(d[9..], s.X2);
+        FromUnit(d[11..], s.Y2);
+        return WriteHeader(d, MessageType.Fingers);
+    }
+
+    public static int WriteCommand(Span<byte> d, Shortcut command)
+    {
+        d[4] = (byte)command;
+        return WriteHeader(d, MessageType.Command);
     }
 
     /// <summary>Ping e pong hanno lo stesso contenuto: un valore scelto dal PC e rimandato identico.</summary>

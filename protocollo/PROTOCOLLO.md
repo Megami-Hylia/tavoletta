@@ -1,11 +1,11 @@
-# Protocollo Tavoletta, versione 1
+# Protocollo Tavoletta, versione 2
 
 Un solo flusso TCP: l'iPad ascolta su `127.0.0.1:27900`, il PC ci arriva attraverso il cavo con usbmuxd.
 Tutti i numeri sono little endian. Ogni messaggio ha 4 byte di intestazione e un contenuto di lunghezza fissa.
 
 | Byte | Campo | Tipo |
 |---|---|---|
-| 0 | versione, sempre `1` | u8 |
+| 0 | versione, sempre `2` | u8 |
 | 1 | tipo di messaggio | u8 |
 | 2-3 | lunghezza del contenuto | u16 |
 
@@ -18,6 +18,8 @@ Tutti i numeri sono little endian. Ogni messaggio ha 4 byte di intestazione e un
 | 3 | Ping | PC → iPad | 8 | valore opaco scelto dal PC |
 | 4 | Pong | iPad → PC | 8 | lo stesso valore del ping |
 | 5 | Area | PC → iPad | 8 | x, y, larghezza, altezza dell'area attiva, u16, `65535` = 1 |
+| 6 | Dita | iPad → PC | 9 | fase u8 come per la penna, poi x e y del primo dito e x e y del secondo, u16, `65535` = 1 |
+| 7 | Comando | iPad → PC | 1 | 1 annulla, 2 ripeti |
 
 Contenuto del messaggio Penna:
 
@@ -35,5 +37,6 @@ Contenuto del messaggio Penna:
 
 - L'iPad invia Superficie appena il PC si collega e ogni volta che l'area di disegno cambia dimensione.
 - Un tocco annullato da iPadOS viene inviato come fase "su".
+- Le due dita vanno giù, si muovono e si alzano insieme: un solo messaggio Dita le contiene entrambe.
 - Versione, tipo, direzione, lunghezza o valori non previsti: chi riceve chiude la connessione. Il PC solleva la penna e si ricollega.
 - `vettori.txt` contiene un esempio di ogni messaggio: i test C# e quelli Swift devono produrre esattamente quei byte.

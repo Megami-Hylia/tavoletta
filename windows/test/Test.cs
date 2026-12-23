@@ -38,6 +38,8 @@ static class Test
             ("collegamento: impostazioni cambiate in corsa", LiveSettings),
             ("collegamento: penna rifiutata da Windows e ricreata", Refused),
             ("collegamento: messaggi per ogni problema", Problems),
+            ("collegamento: due dita, annulla e ripeti", Fingers),
+            ("collegamento: cavo staccato con le dita appoggiate", FingersUnplugged),
         }.Select(t => new Thread(() => Run(t.Name, t.Test))).ToList();
         threads.ForEach(t => t.Start());
         threads.ForEach(t => t.Join());
@@ -78,7 +80,7 @@ static class Test
             .Where(line => line.Length > 0 && line[0] != '#')
             .Select(line => line.Split(' ', 2))
             .ToDictionary(parts => parts[0], parts => Convert.FromHexString(parts[1].Replace(" ", "")));
-        Check(vectors.Count == 5, "servono 5 vettori");
+        Check(vectors.Count == 7, "servono 7 vettori");
 
         var pen = new PenSample(PenPhase.Move, 0.25, 0.75, 0.6, Radians(30), Radians(270), 1234567890123);
         const ulong token = 0x0102030405060708;
@@ -89,6 +91,13 @@ static class Test
         Same("ping", Protocol.WriteToken(buffer, MessageType.Ping, token));
         Same("pong", Protocol.WriteToken(buffer, MessageType.Pong, token));
         Same("area", Protocol.WriteArea(buffer, 0, 0.125, 1, 0.75));
+        Same("dita", Protocol.WriteFingers(buffer, new FingerSample(PenPhase.Move, 0.25, 0.75, 1, 0)));
+        Same("comando", Protocol.WriteCommand(buffer, Shortcut.Redo));
+        var two = Protocol.ReadFingers(Payload("dita", MessageType.Fingers));
+        Check(two is { Phase: PenPhase.Move, X2: 1, Y2: 0 }, "dita lette male");
+        Near(two.X1, 0.25, 1e-5, "x del primo dito");
+        Near(two.Y1, 0.75, 1e-5, "y del primo dito");
+        Check(Protocol.ReadCommand(Payload("comando", MessageType.Command)) == Shortcut.Redo, "comando letto male");
 
         Check(Protocol.ReadSurface(Payload("superficie", MessageType.Surface)) == new Size(1080, 810), "superficie letta male");
         Check(Protocol.ReadToken(Payload("ping", MessageType.Ping)) == token, "ping letto male");
@@ -157,13 +166,16 @@ static class Test
     {
         byte[][] wrong =
         [
-            [0, 3, 8, 0], [2, 3, 8, 0],                 // versione
-            [1, 0, 0, 0], [1, 6, 8, 0], [1, 255, 8, 0], // tipo
-            [1, 3, 7, 0], [1, 3, 9, 0], [1, 2, 19, 1], [1, 1, 255, 255], // lunghezza
+            [0, 3, 8, 0], [1, 3, 8, 0],                 // versione
+            [2, 0, 0, 0], [2, 8, 8, 0], [2, 255, 8, 0], // tipo
+            [2, 3, 7, 0], [2, 3, 9, 0], [2, 2, 19, 1], [2, 1, 255, 255], [2, 6, 8, 0], [2, 7, 2, 0], // lunghezza
         ];
         foreach (var header in wrong)
             Refuses(() => Protocol.Read(header, out _, out _), Convert.ToHexString(header));
         Refuses(() => Protocol.ReadPen(new byte[] { 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }), "fase 3");
+        Refuses(() => Protocol.ReadFingers(new byte[] { 3, 0, 0, 0, 0, 0, 0, 0, 0 }), "fase 3 delle dita");
+        Refuses(() => Protocol.ReadCommand(new byte[] { 0 }), "comando 0");
+        Refuses(() => Protocol.ReadCommand(new byte[] { 3 }), "comando 3");
         Refuses(() => Protocol.ReadSurface(new byte[] { 0, 0, 10, 0 }), "larghezza zero");
         Refuses(() => Protocol.ReadSurface(new byte[] { 10, 0, 0, 0 }), "altezza zero");
     }
@@ -188,14 +200,16 @@ static class Test
         for (int i = 0; i < 200_000; i++)
         {
             random.NextBytes(data);
-            data[0] = 1;                        // altrimenti quasi tutto si ferma alla versione
-            data[1] = (byte)random.Next(8);
-            if (random.Next(2) == 0) (data[2], data[3]) = ((byte)(data[1] == 2 ? 19 : data[1] == 1 ? 4 : 8), 0);
+            data[0] = 2;                        // altrimenti quasi tutto si ferma alla versione
+            data[1] = (byte)random.Next(9);
+            if (random.Next(2) == 0) (data[2], data[3]) = ((byte)(data[1] switch { 1 => 4, 2 => 19, 6 => 9, 7 => 1, _ => 8 }), 0);
             try
             {
                 int size = Protocol.Read(data.AsSpan(0, random.Next(65)), out var type, out var payload);
                 if (size == 0) continue;
                 if (type == MessageType.Surface) Protocol.ReadSurface(payload);
+                if (type == MessageType.Fingers) Protocol.ReadFingers(payload);
+                if (type == MessageType.Command) Protocol.ReadCommand(payload);
                 if (type != MessageType.Pen) continue;
                 var s = Protocol.ReadPen(payload);
                 Check(s is { X: >= 0 and <= 1, Y: >= 0 and <= 1, Pressure: >= 0 and <= 1, Altitude: >= 0 and <= Math.PI / 2, Azimuth: >= 0 and < 2 * Math.PI }, $"{s}");
@@ -376,6 +390,59 @@ static class Test
         Check(longest < 300, $"{longest:F0} ms senza aggiornare la penna");
     }
 
+    static byte[] Message(PenPhase phase, double x1 = 0.4, double y1 = 0.5, double x2 = 0.6, double y2 = 0.5)
+    {
+        var data = new byte[Protocol.FingersSize];
+        Protocol.WriteFingers(data, new FingerSample(phase, x1, y1, x2, y2));
+        return data;
+    }
+
+    static byte[] Message(Shortcut shortcut)
+    {
+        var data = new byte[Protocol.HeaderSize + 1];
+        Protocol.WriteCommand(data, shortcut);
+        return data;
+    }
+
+    static void Fingers()
+    {
+        using var ipad = new Simulator();
+        var pen = new RecordingPen();
+        // Area della penna ridotta: le dita devono usare comunque tutto l'iPad.
+        using var link = new TabletLink(Config with { AreaSize = 0.5, AreaX = 0 }, ipad.Port, _ => pen);
+        Check(ipad.WaitReady(3000), "nessun collegamento");
+        ipad.Send(Message(PenPhase.Down));
+        ipad.Send(Message(PenPhase.Move, 0.3, 0.5, 0.7, 0));
+        Until(() => pen.Gestures.ToArray() is { Length: >= 2 } g && g[1].Contact == Contact.Update, "dita giù");
+        var move = pen.Gestures.ToArray()[1];
+        Near(move.U1, 0.3, 1e-4, "primo dito");
+        Near(move.V1, 0.5, 1e-4, "primo dito");
+        Check(move.V2 == 0, "il dito fuori dal monitor resta sul bordo");
+        Thread.Sleep(600);
+        Check(pen.Gestures.ToArray() is { Length: > 4 } still && still.Skip(1).All(g => g.Contact == Contact.Update), "dita ferme non tenute vive");
+        ipad.Send(Message(PenPhase.Up));
+        ipad.Send(Message(PenPhase.Up));
+        ipad.Send(Message(Shortcut.Undo));
+        ipad.Send(Message(Shortcut.Redo));
+        Until(() => pen.Pressed.ToArray() is [Shortcut.Undo, Shortcut.Redo], "annulla e ripeti");
+        var all = pen.Gestures.ToArray();
+        Check(all.Count(g => g.Contact == Contact.Up) == 1 && all[^1].Contact == Contact.Up, "un solo su");
+        Check((all[^1].U1, all[^1].V2) == (all[^2].U1, all[^2].V2), "il su deve restare nell'ultimo punto");
+        Check(pen.Log.Count == 0, "la penna non doveva muoversi");
+    }
+
+    static void FingersUnplugged()
+    {
+        using var ipad = new Simulator();
+        var pen = new RecordingPen();
+        using var link = new TabletLink(Config, ipad.Port, _ => pen);
+        Check(ipad.WaitReady(3000), "nessun collegamento");
+        ipad.Send(Message(PenPhase.Down));
+        Until(() => pen.Gestures.Count == 1, "dita giù");
+        ipad.Unplug();
+        Until(() => pen.Gestures.ToArray()[^1].Contact == Contact.Up, "dita su");
+    }
+
     static void Unplug()
     {
         using var ipad = new Simulator();
@@ -488,8 +555,8 @@ static class Test
         Until(() => link.State == LinkState.AppClosed, "app chiusa");
         ipad.AppOpen = true;
         Until(() => link.State == LinkState.Connected, "app aperta");
-        ipad.Send(new byte[] { 2, 2, 19, 0 });
-        Until(() => link.State == LinkState.Incompatible && link.Problem!.Contains('2'), "versione diversa");
+        ipad.Send(new byte[] { 1, 2, 19, 0 });
+        Until(() => link.State == LinkState.Incompatible && link.Problem!.Contains('1'), "versione diversa");
         Until(() => link.State == LinkState.Connected, "nuovo collegamento");
 
         var closed = new TcpListener(IPAddress.Loopback, 0);
@@ -519,6 +586,13 @@ sealed class RecordingPen : IPen
     public readonly List<Entry> Log = new(5000);
     public readonly ManualResetEventSlim Hold = new(true);
     public volatile bool Holding, Refuse, Disposed;
+
+    public readonly List<(Contact Contact, double U1, double V1, double U2, double V2)> Gestures = new(1000);
+    public readonly List<Shortcut> Pressed = [];
+
+    public void Touch(Contact contact, double u1, double v1, double u2, double v2) => Gestures.Add((contact, u1, v1, u2, v2));
+
+    public void Press(Shortcut shortcut) => Pressed.Add(shortcut);
 
     public string Sequence => string.Concat(Log.ToArray().Select(e => "DUS"[(int)e.Contact]));
 

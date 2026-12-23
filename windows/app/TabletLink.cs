@@ -29,11 +29,13 @@ sealed class TabletLink : IDisposable
     // Usati solo dal thread del collegamento.
     readonly byte[] incoming = new byte[64 * 1024], outgoing = new byte[Protocol.PenSize];
     readonly PenTracker tracker = new();
+    readonly FingerTracker fingers = new();
     PenConfig? applied;
     IPen? pen;
     bool areaChanged;
     int skipped;
-    long connectedAt, lastPen;
+    long connectedAt, lastPen, lastFingers;
+    Mapping? fingerMapping;
 
     // Scritti dal thread del collegamento, letti dalla finestra.
     readonly double[] roundTrips = new double[PingsKept];
@@ -165,6 +167,11 @@ sealed class TabletLink : IDisposable
                     tracker.Refresh(pen!);
                     lastPen = now;
                 }
+                if (fingers.InContact && now - lastFingers > RefreshEvery)
+                {
+                    fingers.Refresh(pen!);
+                    lastFingers = now;
+                }
 
                 // L'attesa finisce appena arriva un byte: il limite serve solo a ping e penna ferma.
                 if (!socket.Poll(PollMicroseconds, SelectMode.SelectRead)) continue;
@@ -181,6 +188,7 @@ sealed class TabletLink : IDisposable
         catch (SocketException) { }
         finally
         {
+            fingers.Lift(pen!);
             tracker.Reset(pen!);
         }
         return greeted;
@@ -211,6 +219,15 @@ sealed class TabletLink : IDisposable
                     tracker.Handle(pen!, map, sample);
                     break;
 
+                case MessageType.Fingers when fingerMapping is { } full:
+                    lastFingers = Stopwatch.GetTimestamp();
+                    fingers.Handle(pen!, full, Protocol.ReadFingers(payload));
+                    break;
+
+                case MessageType.Command when mapping != null:
+                    pen!.Press(Protocol.ReadCommand(payload));
+                    break;
+
                 case MessageType.Pong:
                     long now = Stopwatch.GetTimestamp(), sent = (long)Protocol.ReadToken(payload);
                     if (sent < connectedAt || sent > now) throw new ProtocolException("risposta a un ping mai inviato");
@@ -232,7 +249,10 @@ sealed class TabletLink : IDisposable
     void SetSurface(Size surface)
     {
         tracker.Lift(pen!);
+        fingers.Lift(pen!);
         mapping = new Mapping(surface, applied!);
+        // Le dita usano sempre tutto l'iPad: con un'area attiva piccola il gesto sarebbe ingigantito.
+        fingerMapping = new Mapping(surface, applied! with { AreaSize = 1, AreaX = 0.5, AreaY = 0.5 });
         areaChanged = true;
     }
 
@@ -250,6 +270,7 @@ sealed class TabletLink : IDisposable
         if (pen != null && (applied!.Monitor != wanted.Monitor || applied.DisplayVersion != wanted.DisplayVersion))
         {
             tracker.Lift(pen);
+            fingers.Lift(pen);
             DropPen();
         }
         pen ??= createPen(wanted);

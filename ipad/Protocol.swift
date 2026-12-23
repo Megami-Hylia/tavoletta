@@ -5,6 +5,8 @@ import Foundation
 
 enum PenPhase: UInt8 { case down = 0, move = 1, up = 2 }
 
+enum Shortcut: UInt8 { case undo = 1, redo = 2 }
+
 /// Posizione e pressione 0-1, angoli in radianti come li dà UIKit, istante in secondi dall'avvio dell'iPad.
 struct PenSample {
     var phase: PenPhase
@@ -22,7 +24,7 @@ struct ProtocolError: Error {}
 
 enum Wire {
     static let port: UInt16 = 27900
-    private static let version: UInt8 = 1
+    private static let version: UInt8 = 2
     private static let headerSize = 4
 
     static func surface(_ size: CGSize) -> [UInt8] {
@@ -36,6 +38,18 @@ enum Wire {
         var data = header(type: 4, length: 8)
         append(token, to: &data)
         return data
+    }
+
+    /// Due dita, posizioni 0-1.
+    static func fingers(_ phase: PenPhase, _ first: CGPoint, _ second: CGPoint) -> [UInt8] {
+        var data = header(type: 6, length: 9)
+        data.append(phase.rawValue)
+        for value in [first.x, first.y, second.x, second.y] { append(unit(value), to: &data) }
+        return data
+    }
+
+    static func shortcut(_ shortcut: Shortcut) -> [UInt8] {
+        header(type: 7, length: 1) + [shortcut.rawValue]
     }
 
     static func append(_ sample: PenSample, to data: inout [UInt8]) {

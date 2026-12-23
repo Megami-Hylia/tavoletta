@@ -24,11 +24,13 @@ for line in text.split(whereSeparator: \.isNewline) where !line.hasPrefix("#") {
     let words = line.split(separator: " ")
     vectors[String(words[0])] = words.dropFirst().map { UInt8($0, radix: 16)! }
 }
-check(vectors.count == 5, "vettori: cinque messaggi")
+check(vectors.count == 7, "vettori: sette messaggi")
 check(Wire.surface(CGSize(width: 1080, height: 810)) == vectors["superficie"], "vettori: superficie")
 check(Wire.pong(0x0102030405060708) == vectors["pong"], "vettori: pong")
 let pen = PenSample(phase: .move, x: 0.25, y: 0.75, pressure: 0.6, altitude: .pi / 6, azimuth: 1.5 * .pi, time: 1234567.890123)
 check(bytes(pen) == vectors["penna"], "vettori: penna")
+check(Wire.fingers(.move, CGPoint(x: 0.25, y: 0.75), CGPoint(x: 1, y: 0)) == vectors["dita"], "vettori: dita")
+check(Wire.shortcut(.redo) == vectors["comando"], "vettori: comando")
 
 var stream = vectors["ping"]! + vectors["area"]!
 check(try Wire.next(from: &stream) == .ping(0x0102030405060708), "vettori: ping")
@@ -41,7 +43,7 @@ check(try stream.isEmpty && Wire.next(from: &stream) == nil, "flusso consumato p
 
 var early = Array(vectors["ping"]!.dropLast())
 check(try Wire.next(from: &early) == nil && early.count == 11, "messaggio incompleto: si aspetta il resto")
-check(fails([2, 3, 8, 0]) && fails([1, 3, 9, 0]) && fails([1, 2, 19, 0]) && fails([1, 0, 0, 0]), "messaggi non validi rifiutati")
+check(fails([1, 3, 8, 0]) && fails([2, 3, 9, 0]) && fails([2, 2, 19, 0]) && fails([2, 0, 0, 0]), "messaggi non validi rifiutati")
 
 // Azimut negativo (UIKit va da -180 a 180 gradi), valori fuori scala e non numerici.
 var odd = pen

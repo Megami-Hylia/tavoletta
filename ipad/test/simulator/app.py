@@ -33,7 +33,7 @@ def read(pc, count):
 
 def surface(pc):
     version, kind, length, width, height = struct.unpack("<BBHHH", read(pc, 8))
-    assert (version, kind, length) == (1, 1, 4) and width > height > 0, (version, kind, length, width, height)
+    assert (version, kind, length) == (2, 1, 4) and width > height > 0, (version, kind, length, width, height)
     return width, height
 
 
@@ -41,12 +41,12 @@ simctl("launch", udid, APP)
 pc = connect()
 print("ok      l'app si apre e si presenta: %d x %d punti" % surface(pc))
 
-pc.sendall(struct.pack("<BBH4H", 1, 5, 8, 0, 8192, 65535, 49151))   # area attiva di un monitor 16:9
+pc.sendall(struct.pack("<BBH4H", 2, 5, 8, 0, 8192, 65535, 49151))   # area attiva di un monitor 16:9
 times = []
 for token in range(100):
     start = time.perf_counter()
-    pc.sendall(struct.pack("<BBHQ", 1, 3, 8, token))
-    assert read(pc, 12) == struct.pack("<BBHQ", 1, 4, 8, token)
+    pc.sendall(struct.pack("<BBHQ", 2, 3, 8, token))
+    assert read(pc, 12) == struct.pack("<BBHQ", 2, 4, 8, token)
     times.append((time.perf_counter() - start) * 1000)
 times.sort()
 print("ok      100 ping su 100 (nel simulatore, non sul cavo: mediana %.2f ms, 95° percentile %.2f ms)" % (times[49], times[94]))

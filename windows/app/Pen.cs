@@ -56,6 +56,12 @@ interface IPen : IDisposable
 {
     /// <summary>Posizione 0-1 sul monitor, pressione 1-1024, inclinazione in gradi.</summary>
     void Inject(Contact contact, double u, double v, uint pressure, int tiltX, int tiltY);
+
+    /// <summary>Due dita insieme, come su uno schermo touch; posizioni 0-1 sul monitor.</summary>
+    void Touch(Contact contact, double u1, double v1, double u2, double v2);
+
+    /// <summary>Scorciatoia da tastiera al programma in primo piano.</summary>
+    void Press(Shortcut shortcut);
 }
 
 /// <summary>Trasforma i campioni in contatti di Windows, garantendo che ogni "giù" abbia il suo "su".</summary>
@@ -114,5 +120,40 @@ sealed class PenTracker
     {
         ignored = false;
         Lift(pen);
+    }
+}
+
+/// <summary>Come PenTracker, per le due dita.</summary>
+sealed class FingerTracker
+{
+    double u1, v1, u2, v2;
+
+    public bool InContact { get; private set; }
+
+    public void Handle(IPen pen, Mapping map, in FingerSample s)
+    {
+        if (s.Phase == PenPhase.Up)
+        {
+            Lift(pen);
+            return;
+        }
+        if (s.Phase == PenPhase.Down) Lift(pen);
+        (u1, v1) = Clamp(map.ToMonitor(s.X1, s.Y1));
+        (u2, v2) = Clamp(map.ToMonitor(s.X2, s.Y2));
+        pen.Touch(InContact ? Contact.Update : Contact.Down, u1, v1, u2, v2);
+        InContact = true;
+
+        static (double, double) Clamp((double U, double V) p) => (Math.Clamp(p.U, 0, 1), Math.Clamp(p.V, 0, 1));
+    }
+
+    /// <summary>Windows annulla anche le dita ferme.</summary>
+    public void Refresh(IPen pen) => pen.Touch(Contact.Update, u1, v1, u2, v2);
+
+    public void Lift(IPen pen)
+    {
+        if (!InContact) return;
+        InContact = false;
+        // Windows rifiuta un "su" in un punto diverso dall'ultimo.
+        pen.Touch(Contact.Up, u1, v1, u2, v2);
     }
 }
