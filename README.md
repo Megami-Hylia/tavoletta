@@ -16,7 +16,7 @@ Serve: iPad con iPadOS 15 o successivo e Apple Pencil, un cavo che trasmetta anc
 ### 1. Prepara il PC
 
 1. Se hai iTunes o iCloud dal Microsoft Store, disinstallali: Sideloadly non funziona con quelle versioni.
-2. Installa [iTunes dal sito di Apple](https://www.apple.com/itunes/download/win64): contiene il servizio che fa passare i dati nel cavo, necessario anche a Tavoletta.
+2. Installa [iTunes dal sito di Apple](https://www.apple.com/itunes/download/win64): contiene il servizio che fa passare i dati nel cavo, necessario anche a Tavoletta: non disinstallarlo dopo aver installato l'app.
 3. Dalla pagina di [Sideloadly](https://sideloadly.io) installa "Web iCloud" e poi Sideloadly.
 4. Riavvia il PC.
 5. Collega l'iPad con il cavo, sbloccalo, tocca **Autorizza** e inserisci il codice.
@@ -41,8 +41,8 @@ GitHub conserva il file per 90 giorni: tienine una copia. Le esecuzioni su Mac c
 
 ### 4. Autorizza l'app sull'iPad
 
-1. **Impostazioni > Generali > VPN e gestione dispositivi**, tocca il tuo Apple ID, **Autorizza**. Serve internet. Da iPadOS 18 il pulsante è **Consenti e riavvia**.
-2. Da iPadOS 16: **Impostazioni > Privacy e sicurezza > Modalità sviluppatore**, attivala, riavvia e conferma. La voce compare solo dopo aver installato l'app.
+1. **Impostazioni > Generali > VPN e gestione dispositivo** ("dispositivi" su iPadOS 15), tocca il tuo Apple ID, **Autorizza**. Serve internet. Da iPadOS 18 il pulsante è **Consenti e riavvia**.
+2. Da iPadOS 16: **Impostazioni > Privacy e sicurezza > Modalità sviluppatore** (**Modalità Sviluppo** da iPadOS 18), attivala, riavvia e conferma. La voce compare solo dopo aver installato l'app.
 3. Apri Tavoletta sull'iPad: schermo scuro e, in alto a sinistra, "In attesa del PC".
 
 ### 5. Ogni 7 giorni
@@ -51,12 +51,14 @@ Con un Apple ID gratuito Apple fa scadere l'app dopo 7 giorni: l'icona resta ma 
 
 Limiti dell'account gratuito: 3 app per dispositivo e 10 identificativi nuovi ogni 7 giorni.
 
-### Da fare una volta: gesti dell'iPad
+### Da fare una volta: schermo intero e gesti dell'iPad
+
+Da iPadOS 26 un'app non può più imporsi a schermo intero: in **Impostazioni > Multitasking e gesti** scegli la modalità con le app a schermo intero ("Full Screen Apps" in inglese), non quella a finestre né Stage Manager. In una finestra Tavoletta funziona, ma l'area per disegnare è più piccola.
 
 Tavoletta chiede a iPadOS di ritardare i gesti dai bordi, ma alcuni si spengono solo dalle impostazioni:
 
 - **Impostazioni > Multitasking e gesti**: disattiva i gesti con quattro e cinque dita, che il palmo può attivare.
-- Gesto della Pencil dagli angoli in basso (schermata e nota rapida): si disattiva nelle impostazioni di **Apple Pencil** o di **Note**, secondo la versione.
+- Gesto della Pencil dagli angoli in basso (schermata e nota rapida): su iPadOS 27 è in **Impostazioni > App > Note > Gesti da un angolo**, metti entrambi gli angoli su **Non attivo**. Nelle versioni precedenti cerca nelle impostazioni di **Note** o di **Apple Pencil**.
 - Per bloccare tutto: **Impostazioni > Accessibilità > Accesso Guidato**, poi tre pressioni del tasto Home dentro Tavoletta.
 
 ## Uso
@@ -90,12 +92,12 @@ In **Impostazioni > Bluetooth e dispositivi > Penna e Windows Ink**:
 
 - Usa Windows Ink da solo. Dalla versione 27.11, in **Modifica > Preferenze > Strumenti**, l'opzione **Use WinTab** deve essere spenta.
 - Se in passato hai creato `PSUserConfig.txt` con `UseSystemStylus 0`, toglilo: spegne Windows Ink.
-- Nel pannello **Impostazioni pennello > Dinamica forma** scegli "Pressione penna" o "Inclinazione penna" come controllo.
+- Nel pannello **Impostazioni pennello > Dinamica forme** scegli "Pressione penna" o "Inclinazione penna" come controllo.
 - Riavvia Photoshop dopo le modifiche.
 
 ### Krita
 
-- **Impostazioni > Configura Krita > Impostazioni delle tavolette grafiche**: scegli **Windows 8+ Pointer Input** (Windows Ink) e riavvia Krita.
+- **Impostazioni > Configura Krita > Impostazioni delle tavolette grafiche**: scegli **Input puntatore di Windows 8+ (Windows Ink)** e riavvia Krita. Di solito Krita parte con WinTab.
 - Nella stessa pagina c'è un tester: deve mostrare gli eventi della tavoletta mentre disegni.
 
 ### Clip Studio Paint
