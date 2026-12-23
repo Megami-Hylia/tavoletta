@@ -1,6 +1,6 @@
 # Tavoletta
 
-Usa l'iPad con Apple Pencil come tavoletta grafica del PC, attraverso il cavo USB. L'iPad manda ogni campione della Pencil (posizione, pressione, inclinazione); il PC muove una vera penna di Windows Ink, che Photoshop, Krita e Clip Studio vedono come una tavoletta.
+Usa l'iPad con Apple Pencil come tavoletta grafica del PC, attraverso il cavo USB. L'iPad manda ogni campione della Pencil (posizione, pressione, inclinazione); il PC muove una vera penna di Windows Ink, che Photoshop, Photopea, Krita e Clip Studio vedono come una tavoletta.
 
 Serve: iPad con iPadOS 15 o successivo e Apple Pencil, un cavo che trasmetta anche i dati, un PC con Windows 11 a 64 bit.
 
@@ -94,6 +94,15 @@ In **Impostazioni > Bluetooth e dispositivi > Penna e Windows Ink**:
 - Se in passato hai creato `PSUserConfig.txt` con `UseSystemStylus 0`, toglilo: spegne Windows Ink.
 - Nel pannello **Impostazioni pennello > Dinamica forme** scegli "Pressione penna" o "Inclinazione penna" come controllo.
 - Riavvia Photoshop dopo le modifiche.
+
+### Photopea (Photocrea)
+
+Photocrea è Photopea dentro una finestra per Linux, non ufficiale. Su Windows usa direttamente [Photopea](https://www.photopea.com) in Chrome; con **Installa Photopea** nella pagina iniziale ottieni una finestra tutta sua.
+
+- Scegli il pennello (tasto **B**), poi nella barra in alto accendi **Pressione dello Stilo controlla la Dimensione** e, se vuoi, **Pressione dello Stilo controlla l'Opacità**: sono le due icone a destra di **Arrotonda**. All'inizio sono spente e il tratto è tutto uguale.
+- Non serve altro: il browser usa Windows Ink da solo.
+
+Provato in Chrome con la penna virtuale e un iPad simulato: 22 tratti su 22, pressione e inclinazione corrette. Chrome consegna alla pagina circa metà dei campioni e solo pixel interi; le linee restano continue. La mediana tra Windows e la pagina è 1,6 ms.
 
 ### Krita
 
