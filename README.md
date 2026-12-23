@@ -1,6 +1,6 @@
 # Tavoletta
 
-Usa l'iPad con Apple Pencil come tavoletta grafica del PC, attraverso il cavo USB. L'iPad manda ogni campione della Pencil (posizione, pressione, inclinazione); il PC muove una vera penna di Windows Ink, che Photoshop, Krita e Clip Studio vedono come una tavoletta.
+Usa l'iPad con Apple Pencil come tavoletta grafica del PC, attraverso il cavo USB. L'iPad manda ogni campione della Pencil (posizione, pressione, inclinazione); il PC muove una vera penna di Windows Ink, che PhotoCraft, Photoshop, Krita e Clip Studio vedono come una tavoletta.
 
 Serve: iPad con iPadOS 15 o successivo e Apple Pencil, un cavo che trasmetta anche i dati, un PC con Windows 11 a 64 bit.
 
@@ -75,6 +75,16 @@ Tavoletta chiede a iPadOS di ritardare i gesti dai bordi, ma alcuni si spengono 
 
 Le impostazioni sono in `%APPDATA%\Tavoletta\impostazioni.json`.
 
+### Gesti con le dita
+
+| Sull'iPad | Sul PC |
+|---|---|
+| Due dita che si muovono | Sposta il foglio; allargandole o stringendole, zooma |
+| Un tocco veloce con due dita | Annulla (Ctrl+Z) |
+| Un tocco veloce con tre dita | Ripeti (Ctrl+Maiusc+Z) |
+
+Le dita vanno appoggiate insieme. Mentre disegni, e per mezzo secondo dopo, i gesti sono spenti per non far scattare niente con il palmo. Per lo spostamento Windows riceve un vero tocco a due dita nel punto corrispondente del monitor, quindi tieni le dita sopra il foglio e non sopra i pannelli. Annulla e ripeti vanno al programma in primo piano.
+
 **Prova senza iPad** disegna tre tratti simulati attraverso tutto il programma e controlla cosa riceve Windows. Se riesce, il PC è a posto e un eventuale problema sta tra cavo e iPad. Lo stesso controllo da riga di comando è `Tavoletta.exe --prova` (codice di uscita 0 se riesce).
 
 La Pencil di prima generazione non viene vista finché non tocca lo schermo: sul PC il cursore si sposta solo mentre disegni.
@@ -87,6 +97,15 @@ In **Impostazioni > Bluetooth e dispositivi > Penna e Windows Ink**:
 
 - **Impostazioni aggiuntive per la penna**: disattiva la pressione prolungata per il clic destro, altrimenti chi tiene ferma la penna vede un cerchio e il tratto parte in ritardo.
 - Se danno fastidio, disattiva gli effetti visivi della penna.
+
+### PhotoCraft (ArtCraft)
+
+- Scegli il pennello e accendi, nella barra in alto, il pulsante della pressione per la dimensione (il cerchio a destra dell'angolo).
+- Metti **Levigatura** a 0%. Di serie è al 10% e accorcia la fine dei tratti veloci: nella prova un trattino da 108 pixel ne misurava circa 50.
+- Nelle preferenze degli strumenti lascia com'è di serie: casella WinTab spenta, gesti touch attivi.
+- Con Windows Ink PhotoCraft 0.24.6 legge la pressione ma non l'inclinazione: è un limite suo.
+
+Provato con PhotoCraft 0.24.6 e un iPad simulato: 22 tratti su 22, pressione, spostamento, zoom, annulla e ripeti.
 
 ### Photoshop
 
@@ -120,6 +139,7 @@ I nomi dei comandi cambiano un poco secondo versione e lingua.
 | Il tratto non ha pressione | Controlla le impostazioni di Windows Ink del programma, qui sopra |
 | Il tratto parte in ritardo o diventa un clic destro | Disattiva la pressione prolungata, qui sopra |
 | Il tratto va sul monitor sbagliato | Scegli il monitor nella finestra di Tavoletta |
+| Il palmo fa scattare i gesti, o un gesto non parte | I limiti (tempi, distanza, larghezza del contatto) sono in cima a `FingerGestures` in `ipad/Canvas.swift` |
 | Il ping è alto o irregolare | Collega l'iPad direttamente al PC, senza hub; chiudi iTunes se sta sincronizzando |
 | L'antivirus blocca il programma | L'eseguibile non è firmato. Puoi compilarlo da te, vedi in fondo |
 
