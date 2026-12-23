@@ -30,7 +30,7 @@ sealed unsafe partial class TestForm : Form
     /// <summary>Null finché la prova non è finita.</summary>
     public bool? Passed { get; private set; }
 
-    public string Report => report.Text;
+    public string Report { get; private set; } = "Prova interrotta.";
 
     public TestForm(PenConfig config, bool closeWhenDone = false, Func<PenConfig, IPen>? createPen = null)
     {
@@ -63,6 +63,8 @@ sealed unsafe partial class TestForm : Form
 
     void Draw()
     {
+        // Una finestra appena aperta per qualche istante non riceve la penna: il primo tratto finirebbe a quella sotto.
+        Thread.Sleep(500);
         if (ipad.WaitReady(3000))
         {
             foreach (var stroke in ipad.Drawing())
@@ -95,7 +97,7 @@ sealed unsafe partial class TestForm : Form
         // Se il PC era occupato qualche movimento può essere stato unito agli altri: i tratti invece devono esserci tutti.
         Passed = sent > 0 && downs == 3 && ups == 3 && Received.Count - ups >= sent * 0.9
             && height > 0 && Math.Abs(width / height - 1) < 0.01 && light == 1 && heavy == 1024 && tilt == 45;
-        report.Text = $"""
+        Report = report.Text = $"""
             {(Passed.Value ? "Prova riuscita: la penna virtuale funziona." : "Prova non riuscita: questi numeri dicono dove si ferma.")}
             Tratti iniziati {downs} su 3, finiti {ups} su 3
             Campioni inviati {sent}, punti ricevuti da questa finestra {Received.Count - ups}
