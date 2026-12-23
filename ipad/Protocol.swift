@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 // Formato descritto in protocollo/PROTOCOLLO.md; l'altra metà è in windows/app/Protocol.cs.

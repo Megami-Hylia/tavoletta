@@ -201,8 +201,8 @@ sealed class TabletLink : IDisposable
                     var sample = Protocol.ReadPen(payload);
                     samples++;
                     lastPen = Stopwatch.GetTimestamp();
-                    // In ritardo si saltano movimenti, tanti più quanti sono i messaggi in attesa. "Giù", "su" e l'ultimo punto mai.
-                    if (sample.Phase == PenPhase.Move && skipped < (data.Length - position) / LateBytes && StartsWithMove(data[position..]))
+                    // In ritardo si saltano movimenti, tanti più quanti sono i messaggi in attesa. "Giù" e "su" mai.
+                    if (sample.Phase == PenPhase.Move && skipped < (data.Length - position) / LateBytes)
                     {
                         skipped++;
                         break;
@@ -228,9 +228,6 @@ sealed class TabletLink : IDisposable
             }
         }
     }
-
-    static bool StartsWithMove(ReadOnlySpan<byte> next) =>
-        next.Length > Protocol.HeaderSize && next[1] == (byte)MessageType.Pen && next[Protocol.HeaderSize] == (byte)PenPhase.Move;
 
     void SetSurface(Size surface)
     {

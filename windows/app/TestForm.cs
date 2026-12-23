@@ -73,7 +73,11 @@ sealed unsafe partial class TestForm : Form
             }
         }
         Thread.Sleep(200);
-        if (IsHandleCreated) BeginInvoke(Finish);
+        try
+        {
+            BeginInvoke(Finish);
+        }
+        catch (InvalidOperationException) { }   // finestra chiusa prima della fine
     }
 
     void Finish()
@@ -88,7 +92,8 @@ sealed unsafe partial class TestForm : Form
         var (light, heavy) = Received.Count == 0 ? (0u, 0u) : (Received.Min(p => p.Pressure), Received.Max(p => p.Pressure));
         int tilt = Received.Count == 0 ? 0 : Received.Max(p => Math.Abs(p.TiltX));
 
-        Passed = sent > 0 && downs == 3 && ups == 3 && Received.Count - downs - ups >= sent - downs
+        // Se il PC era occupato qualche movimento può essere stato unito agli altri: i tratti invece devono esserci tutti.
+        Passed = sent > 0 && downs == 3 && ups == 3 && Received.Count - ups >= sent * 0.9
             && height > 0 && Math.Abs(width / height - 1) < 0.01 && light == 1 && heavy == 1024 && tilt == 45;
         report.Text = $"""
             {(Passed.Value ? "Prova riuscita: la penna virtuale funziona." : "Prova non riuscita: questi numeri dicono dove si ferma.")}

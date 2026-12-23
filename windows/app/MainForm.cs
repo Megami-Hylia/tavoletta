@@ -149,7 +149,7 @@ sealed class MainForm : Form
             LinkState.AppClosed => "Apri l'app Tavoletta sull'iPad.",
             LinkState.ServiceMissing => "Manca il servizio di Apple per il cavo USB. Installa iTunes dal sito di Apple e riavvia il PC. Se usi l'app Dispositivi Apple, tienila aperta.",
             LinkState.Incompatible => $"L'app sull'iPad e questo programma non sono della stessa versione: reinstallali entrambi ({link.Problem}).",
-            LinkState.PenRefused => $"Windows ha rifiutato la penna: {link.Problem}. Se disegni in un programma aperto come amministratore, apri come amministratore anche Tavoletta.",
+            LinkState.PenRefused => $"Windows ha rifiutato la penna: {link.Problem?.TrimEnd('.')}. Se disegni in un programma aperto come amministratore, apri come amministratore anche Tavoletta.",
             _ => "Cerco l'iPad…"
         };
         if (status.Text != text)    // riscriverlo ogni volta farebbe ripetere la frase ai lettori di schermo

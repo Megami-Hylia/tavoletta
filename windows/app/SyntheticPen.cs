@@ -32,7 +32,8 @@ sealed unsafe partial class SyntheticPen : IPen
         };
         try
         {
-            if (!wholePixels) device = CreateSyntheticPointerDevice2(&creation);
+            // Su un monitor in verticale Windows potrebbe ruotare anche queste unità: non verificato, lì si usano i pixel.
+            if (!wholePixels && monitor.Width >= monitor.Height) device = CreateSyntheticPointerDevice2(&creation);
         }
         catch (EntryPointNotFoundException) { }
         if (device != 0) return;

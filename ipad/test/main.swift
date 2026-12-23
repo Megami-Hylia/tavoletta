@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 // Prove senza iPad: girano sul Mac di GitHub prima di compilare l'app.

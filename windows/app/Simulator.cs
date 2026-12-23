@@ -65,7 +65,11 @@ sealed class Simulator : IDisposable
 
     public void Send(ReadOnlySpan<byte> data)
     {
-        lock (sending) app?.Send(data);
+        try
+        {
+            lock (sending) app?.Send(data);
+        }
+        catch (Exception e) when (e is SocketException or ObjectDisposedException) { }   // cavo staccato o prova chiusa a metà
     }
 
     /// <summary>Tre tratti dentro l'area attiva: un cerchio, una linea che si calca e si alleggerisce, una spirale con la penna inclinata.</summary>

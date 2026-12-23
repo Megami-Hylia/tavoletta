@@ -24,16 +24,23 @@ static class Test
         Run("inclinazione: ritorno agli angoli di partenza", TiltInverse);
         Run("area attiva: i cerchi restano cerchi su ogni monitor", Circles);
         Run("pressione: estremi e curva", Pressure);
+        Run("impostazioni: limiti e file rovinati", SettingsFile);
         Run("contatti: ogni giù ha il suo su", Contacts);
         Run("contatti: tratti fuori dall'area attiva", OutsideArea);
-        Run("collegamento: tre tratti completi, nessuna allocazione", FullSession);
-        Run("collegamento: penna ferma tenuta viva", Stationary);
-        Run("collegamento: cavo staccato, penna su e nuovo collegamento", Unplug);
-        Run("collegamento: iPad muto, penna su", Silence);
-        Run("collegamento: arretrato unito senza perdere giù e su", Backlog);
-        Run("collegamento: impostazioni cambiate in corsa", LiveSettings);
-        Run("collegamento: penna rifiutata da Windows e ricreata", Refused);
-        Run("collegamento: messaggi per ogni problema", Problems);
+        // Ognuno ha il suo iPad simulato: insieme durano quanto il più lento.
+        var threads = new (string Name, Action Test)[]
+        {
+            ("collegamento: tre tratti completi, nessuna allocazione", FullSession),
+            ("collegamento: penna ferma tenuta viva", Stationary),
+            ("collegamento: cavo staccato, penna su e nuovo collegamento", Unplug),
+            ("collegamento: iPad muto, penna su", Silence),
+            ("collegamento: arretrato unito senza perdere giù e su", Backlog),
+            ("collegamento: impostazioni cambiate in corsa", LiveSettings),
+            ("collegamento: penna rifiutata da Windows e ricreata", Refused),
+            ("collegamento: messaggi per ogni problema", Problems),
+        }.Select(t => new Thread(() => Run(t.Name, t.Test))).ToList();
+        threads.ForEach(t => t.Start());
+        threads.ForEach(t => t.Join());
         Console.WriteLine(failures == 0 ? "\nTutti i test superati." : $"\nTest falliti: {failures}");
         return failures == 0 ? 0 : 1;
     }
@@ -48,7 +55,7 @@ static class Test
         }
         catch (Exception e)
         {
-            failures++;
+            Interlocked.Increment(ref failures);
             Console.WriteLine($"ERRORE  {name}\n        {e}");
         }
     }
@@ -267,6 +274,23 @@ static class Test
         Check(new Mapping(Ipad, Config with { Gamma = 0.5 }).ToPressure(0.25) == 512, "curva morbida");
     }
 
+    static void SettingsFile()
+    {
+        var wild = Settings.Parse("""{ "Monitor": null, "AreaSize": -4, "AreaX": 7, "AreaY": 1e300, "PressureGamma": 0, "Sconosciuta": 1 }""");
+        Check(wild == new Settings { AreaSize = Settings.MinArea, AreaX = 1, AreaY = 1, PressureGamma = 1 / Settings.MaxGamma }, $"{wild}");
+        Check(Settings.Parse("{}") == new Settings() && Settings.Parse("null") == new Settings(), "valori mancanti");
+        var saved = new Settings { Monitor = @"\\.\DISPLAY1", AreaSize = 0.7, AreaX = 0.1, AreaY = 0.9, PressureGamma = 1.5 };
+        Check(Settings.Parse(System.Text.Json.JsonSerializer.Serialize(saved)) == saved, "andata e ritorno");
+        Check(new Settings { Monitor = "monitor scollegato" }.FindScreen().Primary, "monitor mancante");
+        foreach (string broken in new[] { "", "{", "[]", """{ "AreaSize": "grande" }""" })
+            try
+            {
+                Settings.Parse(broken);
+                throw new Exception($"accettato: {broken}");
+            }
+            catch (System.Text.Json.JsonException) { }
+    }
+
     // ---- contatti
 
     static PenSample Sample(PenPhase phase, double x = 0.5, double y = 0.5) => new(phase, x, y, 0.5, Math.PI / 2, 0, 0);
@@ -453,7 +477,9 @@ static class Test
 
     static void Problems()
     {
-        using var ipad = new Simulator { Attached = false };
+        using var ipad = new Simulator();
+        Check(UsbMux.ListDevices(ipad.Port) is [{ Id: 7, Udid: "ipad" }], "deve vedere l'iPad con il cavo e non il telefono in Wi-Fi");
+        ipad.Attached = false;
         using var link = new TabletLink(Config, ipad.Port, _ => new RecordingPen());
         Until(() => link.State == LinkState.NoDevice, "iPad non collegato");
         (ipad.Attached, ipad.Paired) = (true, false);

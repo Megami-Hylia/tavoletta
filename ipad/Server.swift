@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 /// Server TCP raggiungibile solo dall'interno dell'iPad: il PC ci arriva attraverso il cavo.

@@ -20,14 +20,27 @@ static unsafe partial class Program
             return test.Passed == true ? 0 : 1;
         }
 
-        using var single = new Mutex(true, "Tavoletta", out bool first);
-        if (!first)
+        using var single = TakeMutex();
+        if (single == null)
         {
             MessageBox.Show("Tavoletta è già aperta.", "Tavoletta");
             return 1;
         }
         Application.Run(new MainForm());
         return 0;
+    }
+
+    /// <summary>Null se un'altra copia è già aperta.</summary>
+    static Mutex? TakeMutex()
+    {
+        try
+        {
+            var mutex = new Mutex(true, "Tavoletta", out bool first);
+            if (first) return mutex;
+            mutex.Dispose();
+        }
+        catch (UnauthorizedAccessException) { }     // l'altra copia è aperta come amministratore
+        return null;
     }
 
     /// <summary>Mentre si disegna questa finestra è coperta: senza questa richiesta Windows può rallentare il programma.</summary>
